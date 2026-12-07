@@ -77,7 +77,7 @@
   "Search": "Search",
   "Search engines": "Search engines",
   "Search stopped · %Ln results": { "one": "Search stopped · %Ln result", "other": "Search stopped · %Ln results" },
-  "Search torrents (e.g. Arch Linux, Ubuntu, Blender)...": "Search torrents (e.g. Arch Linux, Ubuntu, Blender)...",
+  "Search torrents": "Search torrents",
   "Searches run across standalone nova3 plugins in parallel and send magnets or .torrent files directly to Transmission.": "Searches run across standalone nova3 plugins in parallel and send magnets or .torrent files directly to Transmission.",
   "Searching \"%1\" across %Ln engines...": { "one": "Searching \"%1\" across %Ln engine...", "other": "Searching \"%1\" across %Ln engines..." },
   "Searching \"%1\"... %2 results (%3/%4)": "Searching \"%1\"... %2 results (%3/%4)",

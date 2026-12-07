@@ -494,7 +494,7 @@ ApplicationWindow {
                         objectName: "searchField"
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
-                        placeholderText: qsTr("Search torrents (e.g. Arch Linux, Ubuntu, Blender)...")
+                        placeholderText: qsTr("Search torrents")
                         Material.roundedScale: theme.radius
                         onAccepted: win.submitSearch()
                     }
