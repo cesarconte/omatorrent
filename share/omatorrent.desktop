@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Omatorrent
+Name[es]=Omatorrent
+Name[da]=Omatorrent
+Name[ar]=أوماتورنت
+Comment=Search torrents across trackers and send them to Transmission
+Comment[es]=Busca torrents en múltiples trackers y envíalos a Transmission
+Comment[da]=Søg efter torrents på tværs af trackere og send dem til Transmission
+Comment[ar]=ابحث عن ملفات التورنت عبر المتتبعات وأرسلها إلى ترانسميشن
+Exec=omatorrent %f
+Icon=omatorrent
+Terminal=false
+Categories=Network;P2P;Utility;
+StartupWMClass=omatorrent
