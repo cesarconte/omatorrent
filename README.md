@@ -12,7 +12,7 @@ Built in C++ and Qt Quick (Material) following Omarchy's desktop conventions: li
 - **Standalone `nova3` runtime:** Bundles `nova2.py`, `nova2dl.py`, `novaprinter.py`, `helpers.py`, `socks.py`, and 11 search engines (EZTV, Jackett, Kickasstorrents, LimeTorrents, The Pirate Bay, Solid Torrents, The RarBg, TorLock, TorrentProject, torrents-csv, YTS) with no qBittorrent dependency.
 - **Parallel streaming & deduplication:** Launches one asynchronous `python3 -I` subprocess per enabled engine with a 15-second watchdog, streaming results as they arrive and deduplicating by `btih` infohash.
 - **Omarchy-native UI:** Follows `~/.local/state/omarchy/current/theme/colors.toml`, `hyprctl` `decoration:rounding` via Hyprland's event socket, and `~/.config/omarchy/language` (`en`, `es`, `da`, `ar` included).
-- **Plugin management:** Enable/disable engines, check for upstream updates, or install custom `.py` `nova3` plugins via `org.freedesktop.portal.FileChooser`.
+- **Plugin management:** Enable, disable, remove, check for upstream updates, or install custom `.py` `nova3` plugins via `org.freedesktop.portal.FileChooser`.
 
 ## Keyboard shortcuts
 
@@ -25,6 +25,7 @@ Built in C++ and Qt Quick (Material) following Omarchy's desktop conventions: li
 | `C` | Copy magnet or torrent link |
 | `O` | Open description page |
 | `S` | Toggle seeded-only filter |
+| `Ctrl+B` | Toggle sidebar |
 | `Ctrl+E` | Manage engines |
 | `Ctrl+U` | Update engines |
 | `Ctrl+T` | Open Transmission |

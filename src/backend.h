@@ -34,6 +34,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool transmissionInstalled READ transmissionInstalled CONSTANT)
     Q_PROPERTY(QString novaRuntimePath READ novaRuntimePath CONSTANT)
     Q_PROPERTY(bool updatingEngines READ updatingEngines NOTIFY updatingEnginesChanged)
+    Q_PROPERTY(bool sidebarVisible READ sidebarVisible WRITE setSidebarVisible NOTIFY sidebarVisibleChanged)
 
 public:
     explicit Backend(const QString &novaDir = {}, const QString &settingsPath = {},
@@ -65,6 +66,8 @@ public:
     QStringList recentSearches() const { return m_recentSearches; }
     bool transmissionInstalled() const { return m_launcher.isTransmissionInstalled(); }
     QString novaRuntimePath() const { return m_novaDir; }
+    bool sidebarVisible() const { return m_sidebarVisible; }
+    void setSidebarVisible(bool visible);
 
     Q_INVOKABLE void search(const QString &query);
     Q_INVOKABLE void stopSearch();
@@ -80,9 +83,11 @@ public:
     Q_INVOKABLE void setAllEnginesEnabled(bool enabled);
     Q_INVOKABLE void requestInstallPlugin();
     Q_INVOKABLE bool installPluginFromFile(const QString &fileUrlOrPath);
+    Q_INVOKABLE bool removeEngine(const QString &engineId);
     Q_INVOKABLE void refreshEngines();
     Q_INVOKABLE void updateEngines();
     Q_INVOKABLE void clearRecentSearches();
+    Q_INVOKABLE void toggleSidebar();
     Q_INVOKABLE void loadDemoResults();
 
 public slots:
@@ -97,6 +102,7 @@ signals:
     void statusMessageChanged();
     void enginesChanged();
     void recentSearchesChanged();
+    void sidebarVisibleChanged();
     void toastNotification(const QString &message, bool isError);
 
 private:
@@ -138,4 +144,5 @@ private:
     QHash<QProcess *, QByteArray> m_processBuffers;
     int m_completedEngines = 0;
     int m_totalEnginesInSearch = 0;
+    bool m_sidebarVisible = true;
 };

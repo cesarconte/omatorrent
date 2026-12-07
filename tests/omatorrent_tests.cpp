@@ -529,6 +529,60 @@ private slots:
         QCOMPARE(backend.lastSearchQuery(), QStringLiteral("Linux"));
     }
 
+    void removeEnginePersistsAcrossRuntimeRefresh() {
+        QTemporaryDir dir;
+        const QString novaDir = dir.filePath("nova3");
+        const QString settingsPath = dir.filePath("settings.ini");
+        Backend backend(novaDir, settingsPath, new FakeFilePicker());
+        QTRY_VERIFY_WITH_TIMEOUT(backend.engines().size() >= 10, 5000);
+
+        const QString eztvScript = novaDir + QStringLiteral("/engines/eztv.py");
+        const QString backupScript = dir.filePath("eztv.py");
+        QVERIFY(QFile::copy(eztvScript, backupScript));
+
+        backend.resultsModel()->setEngineFilter(QStringLiteral("eztv"));
+        QVERIFY(backend.removeEngine(QStringLiteral("eztv")));
+        QVERIFY(!QFileInfo::exists(eztvScript));
+        QCOMPARE(backend.resultsModel()->engineFilter(), QStringLiteral("all"));
+
+        auto hasEngine = [](const Backend &b, const QString &id) {
+            for (const QVariant &v : b.engines()) {
+                if (v.toMap().value(QStringLiteral("id")).toString() == id)
+                    return true;
+            }
+            return false;
+        };
+        QVERIFY(!hasEngine(backend, QStringLiteral("eztv")));
+
+        // Bundled eztv.py must stay removed across refresh / restart
+        QSignalSpy enginesSpy(&backend, &Backend::enginesChanged);
+        backend.refreshEngines();
+        QTRY_VERIFY_WITH_TIMEOUT(enginesSpy.count() >= 1, 5000);
+        QVERIFY(!hasEngine(backend, QStringLiteral("eztv")));
+        QVERIFY(!QFileInfo::exists(eztvScript));
+
+        // Re-installing eztv.py clears the exclusion
+        enginesSpy.clear();
+        QVERIFY(backend.installPluginFromFile(backupScript));
+        QTRY_VERIFY_WITH_TIMEOUT(enginesSpy.count() >= 1, 5000);
+        QVERIFY(hasEngine(backend, QStringLiteral("eztv")));
+        QVERIFY(QFileInfo::exists(eztvScript));
+    }
+
+    void sidebarTogglePersists() {
+        QTemporaryDir dir;
+        const QString novaDir = dir.filePath("nova3");
+        const QString settingsPath = dir.filePath("settings.ini");
+        {
+            Backend backend(novaDir, settingsPath, new FakeFilePicker());
+            QVERIFY(backend.sidebarVisible());
+            backend.toggleSidebar();
+            QVERIFY(!backend.sidebarVisible());
+        }
+        Backend reloaded(novaDir, settingsPath, new FakeFilePicker());
+        QVERIFY(!reloaded.sidebarVisible());
+    }
+
     void windowLoadsAndAnswersTheKeyboard() {
         QTemporaryDir dir;
         QVERIFY(write(dir.filePath("language"), "en\n"));
@@ -588,6 +642,15 @@ private slots:
         QTRY_VERIFY(enginesDialog->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!enginesDialog->property("visible").toBool());
+
+        // Sidebar toggles on Ctrl+B
+        auto *sidebar = item(window->contentItem(), "sidebar");
+        QVERIFY(sidebar);
+        QVERIFY(sidebar->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
+        QVERIFY(!sidebar->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
+        QVERIFY(sidebar->property("visible").toBool());
 
         // Live language switch updates backend statusMessage
         QCOMPARE(backend.statusMessage(), QStringLiteral("Demo · 5 sample torrents"));

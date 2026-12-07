@@ -49,7 +49,8 @@ QProcessEnvironment TorrentEngineManager::pythonEnvironment() {
     return env;
 }
 
-void TorrentEngineManager::copyDirectoryFiles(const QString &srcDirPath, const QString &dstDirPath, bool overwrite) {
+void TorrentEngineManager::copyDirectoryFiles(const QString &srcDirPath, const QString &dstDirPath,
+                                                bool overwrite, const QSet<QString> &excludedBaseNames) {
     QDir srcDir(srcDirPath);
     if (!srcDir.exists())
         return;
@@ -60,6 +61,8 @@ void TorrentEngineManager::copyDirectoryFiles(const QString &srcDirPath, const Q
 
     const QFileInfoList entries = srcDir.entryInfoList(QDir::Files | QDir::NoDotAndDotDot);
     for (const QFileInfo &fi : entries) {
+        if (excludedBaseNames.contains(fi.completeBaseName()) || excludedBaseNames.contains(fi.baseName()))
+            continue;
         const QString dstFile = dstDir.filePath(fi.fileName());
         const bool shouldReplace = QFile::exists(dstFile)
             && (overwrite
@@ -163,8 +166,14 @@ QUrl TorrentEngineManager::upstreamPluginUrl(const QString &engineId) {
                     .arg(engineId));
 }
 
-void TorrentEngineManager::ensureNovaRuntime(const QString &novaDir) {
+void TorrentEngineManager::ensureNovaRuntime(const QString &novaDir, QSettings *settings) {
     QDir().mkpath(novaDir + QStringLiteral("/engines"));
+
+    QSet<QString> removed;
+    if (settings) {
+        const QStringList list = settings->value(QStringLiteral("removedEngines")).toStringList();
+        removed = QSet<QString>(list.cbegin(), list.cend());
+    }
 
     QStringList candidateRoots;
     candidateRoots << QCoreApplication::applicationDirPath() + QStringLiteral("/../share/omatorrent/nova3");
@@ -179,7 +188,7 @@ void TorrentEngineManager::ensureNovaRuntime(const QString &novaDir) {
     for (const QString &srcRoot : std::as_const(candidateRoots)) {
         if (QFileInfo::exists(srcRoot + QStringLiteral("/nova2.py"))) {
             copyDirectoryFiles(srcRoot, novaDir, false);
-            copyDirectoryFiles(srcRoot + QStringLiteral("/engines"), novaDir + QStringLiteral("/engines"), false);
+            copyDirectoryFiles(srcRoot + QStringLiteral("/engines"), novaDir + QStringLiteral("/engines"), false, removed);
         }
     }
 }
@@ -188,9 +197,12 @@ void TorrentEngineManager::loadEnginesCapabilities(const QString &novaDir, QSett
     if (m_capProcess) {
         m_capTimeout.stop();
         m_capProcess->disconnect(this);
-        if (m_capProcess->state() != QProcess::NotRunning)
+        if (m_capProcess->state() != QProcess::NotRunning) {
+            connect(m_capProcess, &QProcess::finished, m_capProcess, &QObject::deleteLater);
             m_capProcess->kill();
-        m_capProcess->deleteLater();
+        } else {
+            m_capProcess->deleteLater();
+        }
         m_capProcess = nullptr;
     }
 
@@ -297,7 +309,8 @@ void TorrentEngineManager::setAllEnginesEnabled(bool enabled, QSettings *setting
     emit enginesChanged();
 }
 
-bool TorrentEngineManager::installPluginFromFile(const QString &fileUrlOrPath, const QString &novaDir) {
+bool TorrentEngineManager::installPluginFromFile(const QString &fileUrlOrPath, const QString &novaDir,
+                                                 QSettings *settings) {
     QString localPath = fileUrlOrPath.trimmed();
     if (localPath.startsWith(QStringLiteral("file://")))
         localPath = QUrl(localPath).toLocalFile();
@@ -330,7 +343,68 @@ bool TorrentEngineManager::installPluginFromFile(const QString &fileUrlOrPath, c
         return false;
     }
 
+    if (settings) {
+        QStringList removed = settings->value(QStringLiteral("removedEngines")).toStringList();
+        if (removed.removeAll(fi.baseName()) > 0) {
+            settings->setValue(QStringLiteral("removedEngines"), removed);
+            settings->sync();
+        }
+    }
+
     const QString msg = tr("Plugin \"%1\" installed.").arg(fi.baseName());
+    emit statusMessageRequested(msg);
+    emit toastRequested(msg, false);
+    return true;
+}
+
+bool TorrentEngineManager::removeEngine(const QString &engineId, const QString &novaDir, QSettings *settings) {
+    const QString cleanId = engineId.trimmed();
+    if (cleanId.isEmpty()
+        || cleanId.contains(QLatin1Char('/'))
+        || cleanId.contains(QLatin1Char('\\'))
+        || cleanId.contains(QStringLiteral(".."))) {
+        return false;
+    }
+
+    QString displayName = cleanId;
+    int foundIdx = -1;
+    for (int i = 0; i < m_engines.size(); ++i) {
+        if (m_engines.at(i).id == cleanId) {
+            displayName = m_engines.at(i).name;
+            foundIdx = i;
+            break;
+        }
+    }
+
+    const QString enginesDir = novaDir + QStringLiteral("/engines/");
+    const QString scriptPath = enginesDir + cleanId + QStringLiteral(".py");
+    if (QFileInfo::exists(scriptPath) && !QFile::remove(scriptPath)) {
+        const QString msg = tr("Could not remove engine \"%1\".").arg(displayName);
+        emit statusMessageRequested(msg);
+        emit toastRequested(msg, true);
+        return false;
+    }
+
+    for (const QString &ext : {QStringLiteral(".ico"), QStringLiteral(".png"), QStringLiteral(".json")}) {
+        const QString sidecar = enginesDir + cleanId + ext;
+        if (QFileInfo::exists(sidecar))
+            QFile::remove(sidecar);
+    }
+
+    if (foundIdx >= 0)
+        m_engines.removeAt(foundIdx);
+
+    if (settings) {
+        settings->remove(QStringLiteral("engines/") + cleanId);
+        QStringList removed = settings->value(QStringLiteral("removedEngines")).toStringList();
+        if (!removed.contains(cleanId))
+            removed.append(cleanId);
+        settings->setValue(QStringLiteral("removedEngines"), removed);
+        settings->sync();
+    }
+
+    emit enginesChanged();
+    const QString msg = tr("Engine \"%1\" removed.").arg(displayName);
     emit statusMessageRequested(msg);
     emit toastRequested(msg, false);
     return true;

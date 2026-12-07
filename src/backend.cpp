@@ -56,12 +56,13 @@ Backend::Backend(const QString &novaDir, const QString &settingsPath, FilePicker
     });
 
     m_recentSearches = m_settings->value(QStringLiteral("recentSearches")).toStringList();
+    m_sidebarVisible = m_settings->value(QStringLiteral("ui/sidebarVisible"), true).toBool();
 
     m_novaDir = novaDir.isEmpty()
         ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/nova3")
         : novaDir;
 
-    m_engineManager.ensureNovaRuntime(m_novaDir);
+    m_engineManager.ensureNovaRuntime(m_novaDir, m_settings);
     m_engineManager.loadEnginesCapabilities(m_novaDir, m_settings);
 
     setStatusKind(StatusKind::Ready);
@@ -308,6 +309,21 @@ void Backend::openTransmission() {
     m_launcher.openTransmission();
 }
 
+void Backend::setSidebarVisible(bool visible) {
+    if (m_sidebarVisible == visible)
+        return;
+    m_sidebarVisible = visible;
+    if (m_settings) {
+        m_settings->setValue(QStringLiteral("ui/sidebarVisible"), visible);
+        m_settings->sync();
+    }
+    emit sidebarVisibleChanged();
+}
+
+void Backend::toggleSidebar() {
+    setSidebarVisible(!m_sidebarVisible);
+}
+
 void Backend::setEngineEnabled(const QString &engineId, bool enabled) {
     m_engineManager.setEngineEnabled(engineId, enabled, m_settings);
 }
@@ -322,9 +338,16 @@ void Backend::requestInstallPlugin() {
 }
 
 bool Backend::installPluginFromFile(const QString &fileUrlOrPath) {
-    const bool ok = m_engineManager.installPluginFromFile(fileUrlOrPath, m_novaDir);
+    const bool ok = m_engineManager.installPluginFromFile(fileUrlOrPath, m_novaDir, m_settings);
     if (ok)
         m_engineManager.loadEnginesCapabilities(m_novaDir, m_settings);
+    return ok;
+}
+
+bool Backend::removeEngine(const QString &engineId) {
+    const bool ok = m_engineManager.removeEngine(engineId, m_novaDir, m_settings);
+    if (ok && m_proxyModel.engineFilter().compare(engineId.trimmed(), Qt::CaseInsensitive) == 0)
+        m_proxyModel.setEngineFilter(QStringLiteral("all"));
     return ok;
 }
 
@@ -333,7 +356,7 @@ void Backend::updateEngines() {
 }
 
 void Backend::refreshEngines() {
-    m_engineManager.ensureNovaRuntime(m_novaDir);
+    m_engineManager.ensureNovaRuntime(m_novaDir, m_settings);
     m_engineManager.loadEnginesCapabilities(m_novaDir, m_settings);
     setStatusKind(StatusKind::Ready);
 }

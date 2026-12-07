@@ -10,12 +10,22 @@ Popup {
 
     required property bool rightToLeft
 
+    property string pendingRemoveId: ""
+    property string pendingRemoveName: ""
+    readonly property bool hasPendingRemove: pendingRemoveId.length > 0
+
+    function cancelPendingRemove() {
+        pendingRemoveId = "";
+        pendingRemoveName = "";
+    }
+
     anchors.centerIn: Overlay.overlay
     modal: true
     focus: true
     padding: 20
-    implicitWidth: Math.min(480, Overlay.overlay ? Overlay.overlay.width - 48 : 480)
+    implicitWidth: Math.min(540, Overlay.overlay ? Overlay.overlay.width - 48 : 540)
     implicitHeight: Math.min(540, Overlay.overlay ? Overlay.overlay.height - 48 : 540)
+    onClosed: cancelPendingRemove()
 
     background: Rectangle {
         color: theme.background
@@ -144,6 +154,78 @@ Popup {
                         focusPolicy: Qt.NoFocus
                         Material.accent: theme.accent
                         onToggled: backend.setEngineEnabled(engineRow.modelData.id, checked)
+                    }
+
+                    Button {
+                        id: rowRemoveBtn
+                        text: qsTr("Remove")
+                        flat: true
+                        focusPolicy: Qt.NoFocus
+                        Material.roundedScale: theme.radius
+                        onClicked: {
+                            dialog.pendingRemoveId = engineRow.modelData.id;
+                            dialog.pendingRemoveName = engineRow.modelData.name;
+                        }
+                        contentItem: Label {
+                            text: rowRemoveBtn.text
+                            font: rowRemoveBtn.font
+                            color: theme.colors.red
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            visible: dialog.hasPendingRemove
+            Layout.fillWidth: true
+            Layout.preferredHeight: confirmRow.implicitHeight + 16
+            radius: Math.min(4, theme.radius)
+            color: theme.colors.lighter_background || theme.background
+            border.width: 1
+            border.color: theme.colors.red
+
+            RowLayout {
+                id: confirmRow
+                anchors.fill: parent
+                anchors.margins: 8
+                spacing: 8
+
+                Label {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    wrapMode: Text.Wrap
+                    text: qsTr("Remove engine \"%1\"?").arg(dialog.pendingRemoveName)
+                    font.pixelSize: 12
+                }
+
+                Button {
+                    text: qsTr("Cancel")
+                    flat: true
+                    focusPolicy: Qt.NoFocus
+                    Material.roundedScale: theme.radius
+                    onClicked: dialog.cancelPendingRemove()
+                }
+
+                Button {
+                    id: confirmRemoveBtn
+                    text: qsTr("Remove")
+                    flat: true
+                    font.bold: true
+                    focusPolicy: Qt.NoFocus
+                    Material.roundedScale: theme.radius
+                    onClicked: {
+                        backend.removeEngine(dialog.pendingRemoveId);
+                        dialog.cancelPendingRemove();
+                    }
+                    contentItem: Label {
+                        text: confirmRemoveBtn.text
+                        font: confirmRemoveBtn.font
+                        color: theme.colors.red
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
                     }
                 }
             }

@@ -5,6 +5,7 @@
 #include <QPointer>
 #include <QProcess>
 #include <QProcessEnvironment>
+#include <QSet>
 #include <QSettings>
 #include <QStringList>
 #include <QTimer>
@@ -30,7 +31,8 @@ public:
     ~TorrentEngineManager() override;
 
     static QProcessEnvironment pythonEnvironment();
-    static void copyDirectoryFiles(const QString &srcDirPath, const QString &dstDirPath, bool overwrite = false);
+    static void copyDirectoryFiles(const QString &srcDirPath, const QString &dstDirPath,
+                                   bool overwrite = false, const QSet<QString> &excludedBaseNames = {});
 
     static QVector<SearchEngineInfo> parseCapabilitiesXml(const QString &xmlContent);
     static QString pluginVersion(const QString &filePath);
@@ -38,7 +40,7 @@ public:
     static int compareVersions(const QString &a, const QString &b);
     static QUrl upstreamPluginUrl(const QString &engineId);
 
-    void ensureNovaRuntime(const QString &novaDir);
+    void ensureNovaRuntime(const QString &novaDir, QSettings *settings = nullptr);
     void loadEnginesCapabilities(const QString &novaDir, QSettings *settings);
     bool capabilitiesLoadedOnce() const { return m_capabilitiesLoadedOnce; }
 
@@ -51,7 +53,8 @@ public:
 
     void setEngineEnabled(const QString &engineId, bool enabled, QSettings *settings);
     void setAllEnginesEnabled(bool enabled, QSettings *settings);
-    bool installPluginFromFile(const QString &fileUrlOrPath, const QString &novaDir);
+    bool installPluginFromFile(const QString &fileUrlOrPath, const QString &novaDir, QSettings *settings = nullptr);
+    bool removeEngine(const QString &engineId, const QString &novaDir, QSettings *settings);
     void updateEngines(const QString &novaDir, QSettings *settings);
 
 signals:

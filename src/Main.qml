@@ -77,6 +77,7 @@ ApplicationWindow {
     // Global & navigation shortcuts (window-scoped, never ApplicationShortcut)
     Shortcut { sequence: "Ctrl+F"; onActivated: { searchField.forceActiveFocus(); searchField.selectAll(); } }
     Shortcut { sequence: "Ctrl+L"; onActivated: { filterField.forceActiveFocus(); filterField.selectAll(); } }
+    Shortcut { sequence: "Ctrl+B"; onActivated: backend.toggleSidebar() }
     Shortcut { sequence: "Ctrl+E"; onActivated: enginesDialog.opened ? enginesDialog.close() : enginesDialog.open() }
     Shortcut { sequence: "Ctrl+T"; onActivated: backend.openTransmission() }
     Shortcut { sequence: "Ctrl+U"; onActivated: backend.updateEngines() }
@@ -89,7 +90,10 @@ ApplicationWindow {
             if (help.opened) {
                 help.close();
             } else if (enginesDialog.opened) {
-                enginesDialog.close();
+                if (enginesDialog.hasPendingRemove)
+                    enginesDialog.cancelPendingRemove();
+                else
+                    enginesDialog.close();
             } else if (backend.isSearching) {
                 backend.stopSearch();
             } else if (searchField.activeFocus || filterField.activeFocus) {
@@ -144,6 +148,9 @@ ApplicationWindow {
 
             // Left sidebar: Categories + Engines
             Rectangle {
+                id: sidebar
+                objectName: "sidebar"
+                visible: backend.sidebarVisible
                 Layout.preferredWidth: 228
                 Layout.fillHeight: true
                 color: theme.colors.lighter_background || theme.background
@@ -365,6 +372,7 @@ ApplicationWindow {
 
             // 1px vertical divider
             Rectangle {
+                visible: backend.sidebarVisible
                 Layout.preferredWidth: 1
                 Layout.fillHeight: true
                 color: theme.colors.selection
@@ -381,6 +389,52 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 10
+
+                    Button {
+                        id: sidebarToggleBtn
+                        objectName: "sidebarToggleButton"
+                        flat: true
+                        Layout.preferredWidth: 34
+                        Layout.preferredHeight: 34
+                        padding: 0
+                        focusPolicy: Qt.NoFocus
+                        Material.roundedScale: theme.radius
+                        ToolTip.visible: hovered
+                        ToolTip.text: backend.sidebarVisible ? qsTr("Hide sidebar") : qsTr("Show sidebar")
+                        onClicked: backend.toggleSidebar()
+
+                        contentItem: Item {
+                            implicitWidth: 16
+                            implicitHeight: 13
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 16
+                                height: 13
+                                radius: Math.min(2, theme.radius)
+                                color: "transparent"
+                                border.width: 1.5
+                                border.color: backend.sidebarVisible ? theme.accent : theme.colors.muted
+
+                                Rectangle {
+                                    anchors.left: parent.left
+                                    anchors.top: parent.top
+                                    anchors.bottom: parent.bottom
+                                    width: 5
+                                    color: backend.sidebarVisible ? theme.accent : "transparent"
+                                }
+
+                                Rectangle {
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: 5
+                                    anchors.top: parent.top
+                                    anchors.bottom: parent.bottom
+                                    width: 1
+                                    color: backend.sidebarVisible ? theme.accent : theme.colors.muted
+                                }
+                            }
+                        }
+                    }
 
                     Label {
                         text: win.currentCategoryLabel()
@@ -761,6 +815,7 @@ ApplicationWindow {
                     { keys: "C", action: qsTr("Copy link") },
                     { keys: "O", action: qsTr("Open description page") },
                     { keys: "S", action: qsTr("Toggle seeded only") },
+                    { keys: "Ctrl+B", action: qsTr("Toggle sidebar") },
                     { keys: "Ctrl+E", action: qsTr("Manage engines") },
                     { keys: "Ctrl+U", action: qsTr("Update engines") },
                     { keys: "Ctrl+T", action: qsTr("Open Transmission") },
